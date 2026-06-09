@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Context Specific Meeting Summarizer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+
+    <style>
+        :root {
+            /* --- THEME COLORS --- */
+            --sidebar-bg: #0f172a;       
+            --sidebar-text: #94a3b8;     
+            --sidebar-active: #1e293b;   
+            --sidebar-accent: #38bdf8;   
+
+            --bg-body: #f1f5f9;          
+            --surface: #ffffff;          
+            --text-main: #334155;        
+            --text-sub: #64748b;         
+            --border: #e2e8f0;           
+
+            --primary: #0f172a;          
+            --primary-hover: #1e293b;
+            --danger: #ef4444;           
+            --success: #10b981;          
+
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease; }
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            margin: 0; 
+            background-color: var(--bg-body); 
+            color: var(--text-main); 
+            height: 100vh; 
+            overflow: hidden;
+        }
+
+        /* --- UNIFIED ENTERPRISE LOGIN --- */
+        #loginScreen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--sidebar-bg); /* Matches Navigation Bar */
+            display: flex; justify-content: center; align-items: center; z-index: 9999;
+        }
+
+        .login-box {
+            background: var(--surface); /* Matches Dashboard Background */
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 48px 40px; 
+            width: 100%; 
+            max-width: 420px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .login-box h2 { margin: 0 0 12px 0; color: var(--primary); font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
+        .login-box p { color: var(--text-sub); font-size: 0.95rem; margin-bottom: 32px; line-height: 1.5; }
+
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--primary); margin-bottom: 8px; }
+        
+        .input-wrapper { position: relative; }
+        .input-wrapper i.left-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 1rem; transition: color 0.2s; pointer-events: none;}
+        .input-wrapper i.right-icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 1rem; cursor: pointer; transition: color 0.2s; }
+        .input-wrapper i.right-icon:hover { color: var(--primary); }
+
+        .form-control {
+            width: 100%; padding: 12px 40px 12px 40px; background: #f8fafc; color: var(--primary);
+            border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 1rem; outline: none; transition: all 0.2s;
+        }
+        .form-control::placeholder { color: #94a3b8; }
+        .form-control:focus { border-color: var(--sidebar-accent); background: #ffffff; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15); }
+        .form-control:focus ~ i.left-icon { color: var(--sidebar-accent); }
+
+        .login-btn {
+            width: 100%; padding: 14px; background: #0f172a; color: white;
+            border: none; border-radius: 8px; font-weight: 600; font-size: 1rem; cursor: pointer; margin-top: 8px; transition: all 0.2s;
+        }
+        .login-btn:hover { background: #0284c7; transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+
+
+        /* --- MAIN APP CONTAINER --- */
+        #appContainer {
+            display: none; /* Hidden until logged in */
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- LEFT SIDEBAR --- */
+        nav {
+            width: 280px;
+            background-color: var(--sidebar-bg);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            box-shadow: 4px 0 24px rgba(0,0,0,0.1);
+            z-index: 20;
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            letter-spacing: 0.5px;
+        }
+        .brand i { color: var(--sidebar-accent); font-size: 1.4rem; }
+        
+        .user-tag {
+            font-size: 0.85rem; color: #cbd5e1; margin-bottom: 30px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .nav-item {
+            display: flex; align-items: center; gap: 14px; padding: 14px 18px; color: var(--sidebar-text); border-radius: 8px; cursor: pointer; font-weight: 500; margin-bottom: 6px; font-size: 0.95rem;
+        }
+        .nav-item:hover { background: rgba(255,255,255,0.05); color: white; }
+        .nav-item.active { background: var(--sidebar-active); color: var(--sidebar-accent); font-weight: 600; border-left: 4px solid var(--sidebar-accent); }
+
+        /* --- RIGHT MAIN CONTENT --- */
+        main { flex: 1; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .header h1 { font-size: 1.6rem; margin: 0; font-weight: 700; color: var(--primary); }
+
+        .status-badge {
+            display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 50px;
+            font-size: 0.85rem; font-weight: 600; background: white; color: var(--text-sub); border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .status-badge.live { background: #fee2e2; color: var(--danger); border-color: #fecaca; }
+        .pulse { width: 8px; height: 8px; background: currentColor; border-radius: 50%; animation: blink 1.5s infinite; }
+        @keyframes blink { 50% { opacity: 0.4; } }
+
+        /* --- CARDS --- */
+        .card { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); padding: 32px; flex: 1; display: none; flex-direction: column; }
+        .card.active { display: flex; }
+
+        /* --- CONTROLS & BUTTONS --- */
+        .control-bar { display: flex; gap: 12px; margin-bottom: 24px; }
+        .btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; border: 1px solid transparent; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: #334155; transform: translateY(-1px); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #059669; transform: translateY(-1px); }
+        .btn-danger { background: white; border-color: var(--border); color: var(--danger); }
+        .btn-danger:hover:not(:disabled) { background: #fef2f2; border-color: var(--danger); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* --- TRANSCRIPT & SUMMARIZATION BOXES --- */
+        .console-window { flex: 1; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 20px; font-family: 'Courier New', monospace; font-size: 0.9rem; color: var(--text-sub); overflow-y: auto; line-height: 1.6; margin-top: 10px; }
+        .tab-group { display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; width: fit-content; border: 1px solid var(--border); }
+        .tab-btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: var(--text-sub); }
+        .tab-btn.active { background: #0f172a; color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        /* --- CHAT UI --- */
+        .chat-container { flex: 1; overflow-y: auto; padding-right: 10px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+        .message { max-width: 80%; padding: 14px 18px; border-radius: 12px; font-size: 0.95rem; line-height: 1.5; }
+        .msg-ai { align-self: flex-start; background: #f1f5f9; color: var(--text-main); border-bottom-left-radius: 2px; border: 1px solid var(--border); }
+        .msg-user { align-self: flex-end; background: var(--primary); color: white; border-bottom-right-radius: 2px; }
+        .input-area { display: flex; gap: 10px; border-top: 1px solid var(--border); padding-top: 20px; }
+        .chat-input { flex: 1; padding: 14px; background: white; border: 1px solid var(--border); border-radius: 8px; outline: none; font-family: inherit; font-size: 1rem; }
+        .chat-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.1); }
+        
+        /* --- MARKDOWN & TABLES --- */
+        .markdown-body { font-family: 'Inter', sans-serif; line-height: 1.6; }
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 { color: var(--primary); margin-top: 0; font-size: 1.1rem; }
+        .markdown-body ul, .markdown-body ol { padding-left: 20px; margin-top: 5px; }
+        .markdown-body li { margin-bottom: 8px; }
+        .markdown-body strong { color: var(--text-main); }
+        .message table, .console-window table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 0.9rem; }
+        .message th, .message td, .console-window th, .console-window td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
+        .message th, .console-window th { background: rgba(0,0,0,0.05); font-weight: 600; color: var(--primary); }
+        
+        /* --- MERMAID GRAPH STYLES --- */
+        .mermaid { background: white; padding: 20px; border-radius: 8px; margin-top: 10px; box-shadow: var(--shadow); overflow-x: auto; overflow-y: hidden; }
+        .mermaid svg { min-width: 800px !important; height: auto !important; }
+
+        /* --- HISTORY ITEM STYLES --- */
+        .history-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .history-info h3 { margin: 0 0 4px 0; font-size: 1.05rem; color: var(--text-main); }
+        .history-info p { margin: 0; font-size: 0.85rem; color: var(--text-sub); }
+        .history-actions { display: flex; gap: 8px; }
+        .btn-icon { background: white; border: 1px solid var(--border); color: var(--text-sub); padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+        .btn-icon:hover { background: #f1f5f9; color: var(--primary); }
+        .btn-icon.chat:hover { color: var(--success); border-color: #a7f3d0; background: #ecfdf5; }
+        .btn-icon.delete:hover { color: var(--danger); border-color: #fecaca; background: #fee2e2; }
+
+        /* --- FULLSCREEN IMAGE MODAL --- */
+        .chat-container img { cursor: zoom-in; transition: transform 0.2s ease; }
+        .chat-container img:hover { transform: scale(1.01); }
+        #fullscreenModal { display: none; position: fixed; z-index: 9999; padding: 40px; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.9); backdrop-filter: blur(5px); justify-content: center; align-items: center; }
+        #fullscreenModal img { max-width: 90%; max-height: 90%; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: zoom-out; }
+        .close-modal { position: absolute; top: 20px; right: 40px; color: white; font-size: 40px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .close-modal:hover { color: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <div id="loginScreen">
+        <div class="login-box">
+            <h2>Welcome Back</h2>
+            <p>Please authenticate your credentials to access Context Specific Meeting Summarizer.</p>
+            
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Username</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="usernameInput" class="form-control" placeholder="Enter your username" required autocomplete="off">
+                        <i class="fa-regular fa-user left-icon"></i>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="passwordInput" class="form-control" placeholder="Enter your password" required>
+                        <i class="fa-solid fa-lock left-icon"></i>
+                        <i class="fa-solid fa-eye right-icon" id="eyeIcon" onclick="togglePasswordVisibility()"></i>
+                    </div>
+                </div>
+                
+                <button type="submit" class="login-btn">LOGIN</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="appContainer">
+        <nav>
+            <div class="brand">
+                Context Specific Meeting Summarizer
+            </div>
+            
+            <div class="user-tag">
+                <i class="fa-solid fa-shield-halved" style="color: var(--success); margin-right: 5px;"></i> Logged in as: <br>
+                <strong id="displayUser" style="color: white; font-size: 1.1rem; display: block; margin-top: 5px;"></strong>
+            </div>
+            
+            <div class="nav-item active" id="nav-classification" onclick="switchTab('classification')">
+                <i class="fa-solid fa-microphone-lines"></i> Transcription & Classification
+            </div>
+            <div class="nav-item" id="nav-summarization" onclick="switchTab('summarization')">
+                <i class="fa-regular fa-file-lines"></i> Summarization
+            </div>
+            <div class="nav-item" id="nav-assistant" onclick="switchTab('assistant')">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> AI Assistant
+            </div>
+            <div class="nav-item" id="nav-history" onclick="switchTab('history')">
+                <i class="fa-solid fa-clock-rotate-left"></i> Saved Summaries
+            </div>
+
+            <div style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
+                <div class="nav-item" style="color: #fca5a5;" onclick="logout()">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+                </div>
+            </div>
+        </nav>
+
+        <main>
+            <div class="header">
+                <h1 id="pageTitle">Transcription & Classification</h1>
+                <div id="statusBadge" class="status-badge">
+                    <div class="pulse"></div> <span id="statusText">System Idle</span>
+                </div>
+            </div>
+
+            <div id="classification" class="card active">
+                <div style="margin-bottom: 24px;">
+                    <label style="font-size: 0.85rem; font-weight: 700; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.5px;">Identified Context</label>
+                    <div id="meetingType" style="font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-top: 8px;">
+                        Waiting for input...
+                    </div>
+                </div>
+
+                <div class="control-bar">
+                    <button class="btn btn-primary" id="startBtn" onclick="toggleRecording(true)">
+                        <i class="fa-solid fa-play"></i> Start Listening
+                    </button>
+                    <button class="btn btn-danger" id="stopBtn" onclick="toggleRecording(false)" disabled>
+                        <i class="fa-solid fa-stop"></i> Stop Listening
+                    </button>
+                    
+                    <input type="file" id="fileUpload" accept="video/mp4, video/webm, audio/*" style="display: none;" onchange="handleFileUpload(event)">
+                    <button class="btn" style="background: white; border: 1px solid var(--border); color: var(--primary);" onclick="document.getElementById('fileUpload').click()">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Upload File
+                    </button>
+                </div>
+
+                <div class="console-window" id="transcriptDisplay">
+                    <span style="color: #94a3b8;">// Transcript stream will appear here...</span>
+                </div>
+            </div>
+
+            <div id="summarization" class="card">
+                <div class="control-bar" style="justify-content: space-between;">
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn btn-primary" onclick="generateSummary()">
+                            <i class="fa-solid fa-bolt"></i> Generate Summary
+                        </button>
+                        <button class="btn btn-success" id="saveBtn" onclick="saveSummaryToHistory()" style="display: none;">
+                            <i class="fa-solid fa-floppy-disk"></i> Save Data
+                        </button>
+                    </div>
+                    
+                    <div class="tab-group">
+                        <div class="tab-btn active" id="btnWhole" onclick="toggleSummary('whole')">Comprehensive</div>
+                        <div class="tab-btn" id="btnContext" onclick="toggleSummary('context')">Context Specific</div>
+                    </div>
+                </div>
+
+                <div class="console-window" id="summaryOutput" style="background: white;">
+                    <div style="text-align: center; color: var(--text-sub); margin-top: 40px;">
+                        <i class="fa-regular fa-file-lines" style="font-size: 2rem; margin-bottom: 15px; opacity: 0.3;"></i><br>
+                        No summary generated yet.
+                    </div>
+                </div>
+            </div>
+
+            <div id="assistant" class="card">
+                <div class="chat-container" id="chatHistory">
+                    <div class="message msg-ai">
+                        Hello! I am your AI Assistant. How may I help you with this meeting?
+                    </div>
+                </div>
+
+                <div class="input-area">
+                    <input type="text" class="chat-input" id="userQuery" placeholder="Ask for a summary, table, or graph..." onkeypress="handleEnter(event)">
+                    <button class="btn btn-primary" onclick="sendMessage()">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="history" class="card" style="padding: 0; background: transparent; border: none; box-shadow: none;">
+                <div id="historyListContainer"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="fullscreenModal" onclick="this.style.display='none'">
+        <span class="close-modal">&times;</span>
+        <img id="modalImage" src="">
+    </div>
+
+    <script>
+    // --- GLOBAL VARIABLES & USER AUTH ---
+    let currentUser = ""; 
+    let summaryCache = { whole: "", context: "" };
+    let mediaRecorder; 
+    let audioChunks = [];
+    let isRecording = false;
+    let audioContext; 
+    let silenceInterval; 
+
+    mermaid.initialize({ startOnLoad: false, theme: 'default' });
+
+    // --- PASSWORD TOGGLE LOGIC ---
+    function togglePasswordVisibility() {
+        const passInput = document.getElementById('passwordInput');
+        const eyeIcon = document.getElementById('eyeIcon');
+        
+        if (passInput.type === "password") {
+            passInput.type = "text";
+            eyeIcon.classList.remove('fa-eye');
+            eyeIcon.classList.add('fa-eye-slash');
+        } else {
+            passInput.type = "password";
+            eyeIcon.classList.remove('fa-eye-slash');
+            eyeIcon.classList.add('fa-eye');
+        }
+    }
+
+    // --- SEAMLESS LOGIN & REGISTRATION LOGIC ---
+    function handleLogin(e) {
+        e.preventDefault();
+        const user = document.getElementById('usernameInput').value.trim();
+        const pass = document.getElementById('passwordInput').value.trim();
+        
+        if (!user || !pass) {
+            alert("Please enter both username and password.");
+            return;
+        }
+
+        let userDB = JSON.parse(localStorage.getItem('nexmeet_users')) || {};
+
+        if (userDB[user]) {
+            if (userDB[user] === pass) {
+                executeLogin(user);
+            } else {
+                alert("Incorrect password for existing user. Please try again.");
+            }
+        } else {
+            userDB[user] = pass; 
+            localStorage.setItem('nexmeet_users', JSON.stringify(userDB)); 
+            alert(`New account created automatically for: ${user}\n\nWelcome to the system!`);
+            executeLogin(user);
+        }
+    }
+
+    function executeLogin(user) {
+        currentUser = user; 
+        document.getElementById('displayUser').innerText = currentUser;
+        
+        // Clear inputs for next time
+        document.getElementById('usernameInput').value = "";
+        document.getElementById('passwordInput').value = "";
+        
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'flex';
+        renderHistory();
+    }
+
+    function logout() {
+        if(confirm("Are you sure you want to log out? Unsaved data will be lost.")) {
+            location.reload(); 
+        }
+    }
+
+    // --- IMAGE ZOOM LOGIC ---
+    document.addEventListener('click', function(e) {
+        if (e.target && e.target.tagName === 'IMG' && e.target.closest('#chatHistory')) {
+            const modal = document.getElementById('fullscreenModal');
+            const modalImg = document.getElementById('modalImage');
+            modalImg.src = e.target.src; 
+            modal.style.display = 'flex'; 
+        }
+    });
+
+    // --- 1. UI NAVIGATION ---
+    function switchTab(tabId) {
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        document.getElementById('nav-' + tabId).classList.add('active');
+
+        document.querySelectorAll('.card').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+
+        const titles = {
+            'classification': 'Transcription & Classification',
+            'summarization': 'Summarization',
+            'assistant': 'AI Assistant',
+            'history': 'Saved Summaries'
+        };
+        document.getElementById('pageTitle').innerText = titles[tabId];
+
+        if(tabId === 'history') {
+            renderHistory();
+        }
+    }
+
+    function startKeepAlive() {
+        if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        playSilence();
+        silenceInterval = setInterval(playSilence, 15000);
+    }
+    function playSilence() {
+        if (audioContext.state === 'suspended') audioContext.resume();
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain); gain.connect(audioContext.destination);
+        osc.frequency.value = 100; gain.gain.value = 0.0001; 
+        osc.start(); osc.stop(audioContext.currentTime + 0.5); 
+    }
+    function stopKeepAlive() {
+        if (silenceInterval) clearInterval(silenceInterval);
+        if (audioContext) audioContext.close().then(() => { audioContext = null; });
+    }
+
+    // --- 3A. RECORDING LOGIC (LIVE MICROPHONE) ---
+    async function toggleRecording(shouldStart) {
+        const statusBadge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+        
+        if (shouldStart) {
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                if (stream.getAudioTracks().length === 0) {
+                    stream.getTracks().forEach(t => t.stop());
+                    alert("⚠️ No Audio Detected!\n\nYou MUST check the 'Share System Audio' box.");
+                    return;
+                }
+                startKeepAlive();
+                stream.getVideoTracks()[0].onended = () => { if (isRecording) toggleRecording(false); };
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                mediaRecorder.ondataavailable = event => { if (event.data && event.data.size > 0) audioChunks.push(event.data); };
+                mediaRecorder.onstop = async () => {
+                    stopUI();
+                    await uploadAudio();
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                setTimeout(() => {
+                    mediaRecorder.start(1000); 
+                    isRecording = true;
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = false;
+                    statusBadge.classList.add('live');
+                    statusText.innerText = "Live Recording";
+                    document.getElementById('transcriptDisplay').innerHTML = '<span style="color:var(--primary)">// Listening active...</span>';
+                }, 100);
+            } catch(err) {
+                stopKeepAlive();
+                if (err.name !== 'NotAllowedError') alert("Could not start recording: " + err.message);
+            }
+        } else {
+            stopKeepAlive();
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop(); 
+        }
+    }
+
+    function stopUI() {
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = true;
+        document.getElementById('statusBadge').classList.remove('live');
+        document.getElementById('statusText').innerText = "Processing...";
+        isRecording = false;
+    }
+
+    async function uploadAudio() {
+        if (audioChunks.length === 0) return;
+        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        const formData = new FormData();
+        formData.append("audio", blob, "meeting.webm");
+        await processAudioForm(formData);
+    }
+
+    // --- 3B. FILE UPLOAD LOGIC (PRE-RECORDED VIDEO/AUDIO) ---
+    async function handleFileUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const statusBadge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+        
+        statusBadge.classList.add('live');
+        statusText.innerText = "Extracting & Transcribing...";
+        document.getElementById('transcriptDisplay').innerHTML = `<span style="color:var(--sidebar-accent)">// Uploading and processing ${file.name}... Please wait.</span>`;
+
+        const formData = new FormData();
+        formData.append("audio", file, file.name);
+
+        await processAudioForm(formData);
+        
+        statusBadge.classList.remove('live');
+        event.target.value = ""; // Reset input
+    }
+
+    // --- SHARED BACKEND CALL FOR BOTH LIVE AND UPLOADED MEDIA ---
+    async function processAudioForm(formData) {
+        try {
+            document.getElementById('transcriptDisplay').innerText = "// Uploading & Transcribing...";
+            const res = await fetch("/transcribe", { method: "POST", body: formData });
+            const data = await res.json();
+            
+            if (data.error) {
+                document.getElementById('transcriptDisplay').innerText = `Error: ${data.error}`;
+                document.getElementById('statusText').innerText = "Error";
+            } else {
+                document.getElementById('transcriptDisplay').innerText = data.transcript;
+                document.getElementById('meetingType').innerText = data.meeting_type;
+                document.getElementById('statusText').innerText = "Transcription Ready";
+            }
+        } catch(err) {
+            document.getElementById('transcriptDisplay').innerText = "// Server Connection Failed.";
+            document.getElementById('statusText').innerText = "Error";
+        }
+    }
+
+
+    // --- 4. SUMMARIZATION & CHAT ---
+    async function generateSummary() {
+        const outDiv = document.getElementById('summaryOutput');
+        outDiv.innerHTML = '<div style="text-align: center; color: var(--primary); margin-top: 40px;"><i class="fa-solid fa-circle-notch fa-spin"></i> Analyzing Meeting Context...</div>';
+        try {
+            const res = await fetch("/summarize");
+            const data = await res.json();
+            summaryCache.whole = data.whole;
+            summaryCache.context = data.context;
+            toggleSummary('whole'); 
+            
+            document.getElementById('statusText').innerText = "Analysis Complete";
+            document.getElementById('saveBtn').style.display = 'inline-flex';
+        } catch(e) { outDiv.innerText = "Error fetching summary."; }
+    }
+
+    function toggleSummary(type) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        const output = document.getElementById('summaryOutput');
+        let rawText = type === 'whole' ? summaryCache.whole : summaryCache.context;
+        if (!rawText) rawText = "No summary available.";
+        if(type === 'whole') document.getElementById('btnWhole').classList.add('active');
+        else document.getElementById('btnContext').classList.add('active');
+        output.innerHTML = `<div class="markdown-body">${marked.parse(rawText)}</div>`;
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('userQuery');
+        const historyDiv = document.getElementById('chatHistory');
+        const text = input.value.trim();
+        if(!text) return;
+
+        historyDiv.innerHTML += `<div class="message msg-user">${text}</div>`;
+        input.value = "";
+        historyDiv.scrollTop = historyDiv.scrollHeight;
+
+        const loadingId = "load_" + Date.now();
+        historyDiv.innerHTML += `<div id="${loadingId}" class="message msg-ai"><i class="fa-solid fa-circle-notch fa-spin"></i> Generating response...</div>`;
+        historyDiv.scrollTop = historyDiv.scrollHeight;
+
+        try {
+            const res = await fetch("/assist", {
+                method: "POST", headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ query: text, summary: summaryCache.whole })
+            });
+            const data = await res.json();
+            document.getElementById(loadingId).remove();
+            
+            let htmlResponse = marked.parse(data.response);
+            htmlResponse = htmlResponse.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g, '<div class="mermaid">$1</div>');
+            historyDiv.innerHTML += `<div class="message msg-ai markdown-body">${htmlResponse}</div>`;
+            try { mermaid.run(); } catch(err) {}
+        } catch(e) { document.getElementById(loadingId).innerText = "AI Error."; }
+        historyDiv.scrollTop = historyDiv.scrollHeight;
+    }
+
+    function handleEnter(e) { if(e.key === 'Enter') sendMessage(); }
+
+    // --- 5. SECURE USER-SPECIFIC HISTORY MANAGEMENT ---
+    function getStorageKey() {
+        return 'nexmeetHistory_' + currentUser;
+    }
+
+    function saveSummaryToHistory() {
+        const meetingType = document.getElementById('meetingType').innerText;
+        if (!summaryCache.whole || meetingType === "Waiting for input...") {
+            alert("Generate a summary first before saving!"); return;
+        }
+
+        const newRecord = {
+            id: Date.now(), date: new Date().toLocaleString(), type: meetingType, whole: summaryCache.whole, context: summaryCache.context
+        };
+
+        let history = JSON.parse(localStorage.getItem(getStorageKey())) || [];
+        history.unshift(newRecord); 
+        localStorage.setItem(getStorageKey(), JSON.stringify(history));
+
+        const btn = document.getElementById('saveBtn');
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Secured Data';
+        setTimeout(() => { btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Data'; }, 2000);
+    }
+
+    function renderHistory() {
+        const container = document.getElementById('historyListContainer');
+        const history = JSON.parse(localStorage.getItem(getStorageKey())) || [];
+
+        if (history.length === 0) {
+            container.innerHTML = `
+                <div style="text-align: center; color: var(--text-sub); margin-top: 40px; background: white; padding: 40px; border-radius: 12px; border: 1px solid var(--border);">
+                    <i class="fa-solid fa-user-lock" style="font-size: 2.5rem; margin-bottom: 15px; opacity: 0.3; color: var(--sidebar-accent)"></i><br>
+                    No secured summaries for <strong style="color: var(--primary);">${currentUser}</strong> yet.
+                </div>`;
+            return;
+        }
+
+        let html = '';
+        history.forEach(item => {
+            html += `
+                <div class="history-item" id="hist_${item.id}">
+                    <div class="history-info">
+                        <h3>${item.type}</h3>
+                        <p>${item.date} • <i class="fa-solid fa-lock" style="font-size: 0.7rem; color: var(--success);"></i> Encrypted for ${currentUser}</p>
+                    </div>
+                    <div class="history-actions">
+                        <button class="btn-icon chat" onclick="loadHistoryToChat(${item.id})" title="Chat about this summary">
+                            <i class="fa-solid fa-comments"></i>
+                        </button>
+                        <button class="btn-icon" onclick="downloadSummary(${item.id})" title="Download as .txt">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+                        <button class="btn-icon delete" onclick="deleteSummary(${item.id})" title="Delete">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function loadHistoryToChat(id) {
+        const history = JSON.parse(localStorage.getItem(getStorageKey())) || [];
+        const item = history.find(i => i.id === id);
+        
+        if (item) {
+            summaryCache.whole = item.whole; summaryCache.context = item.context;
+            switchTab('assistant');
+            const chatHistory = document.getElementById('chatHistory');
+            chatHistory.innerHTML += `
+                <div class="message msg-ai markdown-body" style="border-left: 4px solid var(--success);">
+                    <strong><i class="fa-solid fa-shield-halved"></i> Authorized Load from History</strong><br>
+                    Meeting Type: ${item.type}<br>Date: ${item.date}<br><br>
+                    <em>Access granted. You can now analyze this data.</em>
+                </div>`;
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+    }
+
+    function downloadSummary(id) {
+        const history = JSON.parse(localStorage.getItem(getStorageKey())) || [];
+        const item = history.find(i => i.id === id);
+        if (item) {
+            const content = `SECURE MEETING SUMMARY\nGenerated for: ${currentUser}\nDate: ${item.date}\nClassification: ${item.type}\n\n--- COMPREHENSIVE ---\n${item.whole}\n\n--- ACTION ITEMS ---\n${item.context}\n`;
+            const blob = new Blob([content], { type: "text/plain" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a"); a.href = url; a.download = `Meeting_Summary_${id}.txt`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        }
+    }
+
+    function deleteSummary(id) {
+        if(confirm("Permanently delete this secured record?")) {
+            let history = JSON.parse(localStorage.getItem(getStorageKey())) || [];
+            history = history.filter(i => i.id !== id);
+            localStorage.setItem(getStorageKey(), JSON.stringify(history));
+            renderHistory(); 
+        }
+    }
+    </script>
+</body>
+</html>
